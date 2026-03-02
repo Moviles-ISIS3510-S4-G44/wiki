@@ -1,0 +1,222 @@
+%% MarketplaceAndes - v2 Feature-Level UML
+%% Scope: Auth (JWT), Listing, Purchase, Chat, Analytics Events Pipeline
+
+classDiagram
+    direction TB
+
+    class MobileApp {
+        +login(email, password)
+        +refreshToken(refreshToken)
+        +createListing(itemData)
+        +purchaseItem(itemId)
+        +openChat(sellerId)
+        +trackEvent(event)
+    }
+
+    class FastAPIBackend {
+        +authLogin()
+        +authRefresh()
+        +getCurrentUserProfile()
+        +listOrCreateItems()
+        +purchaseItemById(itemId)
+        +chatThreads()
+        +ingestAnalyticsEvents()
+    }
+
+    class AuthController {
+        +login(credentials)
+        +refreshToken(token)
+        +validateJWT(token)
+    }
+
+    class AuthService {
+        +authenticateUser(email, password)
+        +issueTokens(user)
+        +verifyRefreshToken(token)
+    }
+
+    class JWTService {
+        +createAccessToken(claims)
+        +createRefreshToken(claims)
+        +verifyToken(token)
+        +decodeClaims(token)
+    }
+
+    class UserRepository {
+        +getByEmail(email)
+        +getById(userId)
+        +updateTrustRating(userId)
+    }
+
+    class ListingController {
+        +createListing(payload)
+        +updateListing(itemId, payload)
+        +listMarketplaceItems(filters)
+    }
+
+    class SellerVerificationService {
+        +runSellerChecks(userId)
+        +isEligibleSeller(userId)
+    }
+
+    class ItemRepository {
+        +create(item)
+        +update(item)
+        +getById(itemId)
+        +search(filters)
+    }
+
+    class PurchaseController {
+        +createPurchase(itemId, buyerId)
+        +trackPurchase(purchaseId)
+        +cancelPurchase(purchaseId)
+    }
+
+    class PaymentService {
+        +authorizePayment(paymentData)
+        +capturePayment(paymentId)
+        +refundPayment(paymentId)
+    }
+
+    class InventoryService {
+        +checkAvailability(itemId, qty)
+        +reserveStock(itemId, qty)
+        +releaseStock(itemId, qty)
+    }
+
+    class PurchaseRepository {
+        +create(purchase)
+        +getById(purchaseId)
+        +updateStatus(purchaseId, status)
+    }
+
+    class ChatController {
+        +createThread(buyerId, sellerId, itemId)
+        +sendMessage(threadId, message)
+        +listThreads(userId)
+    }
+
+    class MessageRepository {
+        +createThread(data)
+        +addMessage(data)
+        +getThreadMessages(threadId)
+    }
+
+    class AnalyticsEventAPI {
+        +ingestEvent(event)
+        +validateEventSchema(event)
+    }
+
+    class EventPipeline {
+        +normalize(event)
+        +enrichWithUserStats(event)
+        +batchEvents()
+        +flushToParquet()
+    }
+
+    class DuckDBEngine {
+        +queryEvents(sql)
+        +buildSellerMetrics()
+        +buildAppUsageMetrics()
+    }
+
+    class ParquetLake {
+        +writePartitioned(events)
+        +readPartition(date, type)
+    }
+
+    class BrunoCollection {
+        +authEndpoints()
+        +itemsEndpoints()
+        +purchasesEndpoints()
+        +chatEndpoints()
+        +analyticsEndpoints()
+    }
+
+    class AuthFlow {
+        +step1Login(email,password)
+        +step2ValidateCredentials()
+        +step3IssueJWT(access,refresh)
+        +step4AuthorizeBearerToken()
+    }
+
+    class ListingFlow {
+        +step1SubmitListingPayload()
+        +step2SellerEligibilityChecks()
+        +step3PersistListing()
+        +step4PublishListing()
+    }
+
+    class PurchaseFlow {
+        +step1CheckAvailability()
+        +step2ReserveStock()
+        +step3AuthorizePayment()
+        +step4PersistPurchase()
+        +step5ConfirmPurchase()
+    }
+
+    class ChatFlow {
+        +step1CreateThread()
+        +step2SendMessage()
+        +step3PersistMessage()
+        +step4PushNotification()
+    }
+
+    class AnalyticsFlow {
+        +step1IngestEvent()
+        +step2ValidateNormalizeEnrich()
+        +step3WriteParquetPartition()
+        +step4QueryWithDuckDB()
+        +step5BuildMetrics()
+    }
+
+    MobileApp --> FastAPIBackend : HTTPS JSON API
+
+    FastAPIBackend --> AuthController : routes /auth/*
+    FastAPIBackend --> ListingController : routes /items*
+    FastAPIBackend --> PurchaseController : routes /purchase*
+    FastAPIBackend --> ChatController : routes /chat*
+    FastAPIBackend --> AnalyticsEventAPI : routes /analytics/events
+
+    AuthController --> AuthService
+    AuthService --> UserRepository
+    AuthService --> JWTService : issues JWT
+    AuthController --> JWTService : validates bearer JWT
+
+    ListingController --> SellerVerificationService : before publish
+    ListingController --> ItemRepository
+
+    PurchaseController --> InventoryService
+    PurchaseController --> PaymentService
+    PurchaseController --> PurchaseRepository
+    PurchaseController --> ItemRepository
+
+    ChatController --> MessageRepository
+
+    AnalyticsEventAPI --> EventPipeline
+    EventPipeline --> ParquetLake : writes event batches
+    DuckDBEngine --> ParquetLake : reads parquet files
+    EventPipeline --> DuckDBEngine : materialize metrics
+
+    BrunoCollection --> FastAPIBackend : API docs + request collections
+
+    AuthFlow ..> MobileApp : starts
+    AuthFlow ..> AuthController : login/refresh
+    AuthFlow ..> JWTService : create/verify JWT
+
+    ListingFlow ..> ListingController : create/update listing
+    ListingFlow ..> SellerVerificationService : pre-publish checks
+    ListingFlow ..> ItemRepository : persist listing
+
+    PurchaseFlow ..> PurchaseController : purchase orchestration
+    PurchaseFlow ..> InventoryService : availability and reserve
+    PurchaseFlow ..> PaymentService : authorize/capture
+    PurchaseFlow ..> PurchaseRepository : persist transaction
+
+    ChatFlow ..> ChatController : thread/message actions
+    ChatFlow ..> MessageRepository : persist chat state
+
+    AnalyticsFlow ..> AnalyticsEventAPI : ingest events
+    AnalyticsFlow ..> EventPipeline : normalize/batch
+    AnalyticsFlow ..> ParquetLake : write partitions
+    AnalyticsFlow ..> DuckDBEngine : aggregate metrics

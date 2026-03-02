@@ -1,0 +1,125 @@
+classDiagram
+    direction TB
+
+    class UserStatus {
+        <<enumeration>>
+        FACULTY_STUDENT
+        PROFESSOR
+        ALUMNI
+        EXTERNAL
+    }
+
+    class ItemCondition {
+        <<enumeration>>
+        NEW
+        AS_NEW
+        OLD
+    }
+
+    class DeliveryMethod {
+        <<enumeration>>
+        PICKUP
+        SHIPPING
+        MEETUP
+        DIGITAL_DELIVERY
+    }
+
+    class User {
+        +String id
+        +String name
+        +Float trustRating
+        +UserStatus status
+        +List~User~ followers
+        +List~Purchase~ purchaseHistory
+        +List~Item~ soldItemsHistory
+        +List~Item~ postedItems
+        +postItem()
+        +contactSeller()
+        +viewPurchaseHistory()
+        +viewSoldHistory()
+    }
+
+    class Item {
+        +String id
+        +String title
+        +Float price
+        +Integer stock
+        +ItemCondition condition
+        +String category
+        +List~DeliveryMethod~ deliveryMethods
+        +List~String~ images
+        +Boolean isAvailable
+        +updateStock()
+        +updatePrice()
+    }
+
+    class Post {
+        +String id
+        +Float rating
+        +String comment
+        +DateTime createdAt
+        +editPost()
+        +deletePost()
+    }
+
+    class Purchase {
+        +String id
+        +DateTime purchaseDate
+        +Float totalPrice
+        +String status
+        +DeliveryMethod deliveryMethod
+        +trackPurchase()
+        +cancelPurchase()
+    }
+
+    class SellerVerification {
+        +String id
+        +String verificationStatus
+        +DateTime verifiedAt
+        +runChecks()
+        +approveSeller()
+        +rejectSeller()
+    }
+
+    class ChatThread {
+        +String id
+        +DateTime startedAt
+        +sendMessage()
+        +closeThread()
+    }
+
+    class AnalyticsEngine {
+        +collectDeviceInfo()
+        +collectUserInfo()
+        +collectSellerStats()
+        +collectAppUsage()
+        +generateReport()
+    }
+
+    class Marketplace {
+        +searchItems()
+        +filterByCategory()
+        +validateSeller()
+        +processPayment()
+        +handleDelivery()
+    }
+
+    Marketplace "1" --> "0..*" User : manages
+    Marketplace "1" --> "0..*" Item : lists
+    Marketplace "1" --> "0..*" Purchase : processes
+    Marketplace "1" --> "1" AnalyticsEngine : uses
+
+    User "1" o-- "0..*" User : follows
+    User "1" --> "0..*" Item : posts
+    User "1" --> "0..*" SellerVerification : verificationRequests
+    User "1" --> "0..*" ChatThread : participates
+
+    Item "1" *-- "1" Post : listingPost
+    Item "1" *-- "1" ItemCondition : condition
+    Item "1" *-- "1..*" DeliveryMethod : deliveryOptions
+
+    Purchase "1" --> "1" Item : item
+    Purchase "1" --> "1" User : buyer
+
+    AnalyticsEngine "1" --> "0..*" User : analyzesBehavior
+    AnalyticsEngine "1" --> "0..*" Item : analyzesListings
