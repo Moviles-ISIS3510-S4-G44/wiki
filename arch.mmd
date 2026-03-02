@@ -1,0 +1,54 @@
+%% Wiki App - FastAPI + PostgreSQL + Analytics + Chat
+
+graph TB
+    subgraph "Client"
+        MobileApp[Mobile App]
+    end
+
+    subgraph "Backend"
+        API[FastAPI Backend]
+        Auth[Authentication<br/>JWT]
+        PurchaseMgr[Purchase Manager]
+        ProfileMgr[Profile Manager]
+        UserSearch[User Search]
+        ItemSearch[Item Search]
+        Analytics[Analytics Engine]
+        Chat[Chat Service]
+    end
+
+    subgraph "Storage"
+        PostgreSQL[(PostgreSQL<br/>Transactional)]
+        DuckDB[(DuckDB<br/>Analytics)]
+    end
+
+    subgraph "Development"
+        Bruno[Bruno API Docs]
+    end
+
+    MobileApp --> API
+    API --> Auth
+    API --> PurchaseMgr
+    API --> ProfileMgr
+    API --> UserSearch
+    API --> ItemSearch
+    API --> Analytics
+    API --> Chat
+    Auth --> PostgreSQL
+    PurchaseMgr --> PostgreSQL
+    ProfileMgr --> PostgreSQL
+    UserSearch --> PostgreSQL
+    ItemSearch --> PostgreSQL
+    Analytics --> DuckDB
+    Analytics --> PostgreSQL
+    Chat --> PostgreSQL
+    Bruno --> API
+
+    classDef client fill:#e1f5fe,stroke:#01579b,stroke-width:2px,color:#000000
+    classDef backend fill:#f3e5f5,stroke:#4a148c,stroke-width:2px,color:#000000
+    classDef storage fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#000000
+    classDef dev fill:#e0f2f1,stroke:#004d40,stroke-width:2px,color:#000000
+
+    class MobileApp client
+    class API,Auth,PurchaseMgr,ProfileMgr,UserSearch,ItemSearch,Analytics,Chat backend
+    class PostgreSQL,DuckDB storage
+    class Bruno dev
