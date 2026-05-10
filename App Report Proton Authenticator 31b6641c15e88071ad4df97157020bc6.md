@@ -1699,10 +1699,77 @@ organize this better?
 
 an part of explaination and another of results + summary?
 
-Micro-Optimization
-
 **Micro-optimization strategies in use**
 
 **Camera: reuse executors/builders + keep-latest analysis**
 
-fes
+```kotlin
+
+```
+
+at `shared/ui/.../CameraQrScan.kt`
+
+Why micro-optimization: Reusing Executor, CameraSelector, and ImageAnalysis avoids repeated setup; STRATEGY_KEEP_ONLY_LATEST drops stale frames so analysis does not fall behind (latency/CPU).
+
+Purpose: Responsive scanning and stable preview without a growing backlog of frames.
+
+**Lazy ImageLoader via Hilt Provider**
+
+```kotlin
+@Inject
+    internal lateinit var imageLoader: Provider<ImageLoader>
+    ...
+    override fun newImageLoader(): ImageLoader = imageLoader.get()
+```
+
+at `app/.../App.kt`
+
+Why micro-optimization: Construction is deferred until Coil’s factory runs, and Provider is the standard Hilt pattern for lazy/single access to a heavy singleton.
+
+Purpose: Faster Application startup and controlled singleton ImageLoader creation.
+
+**Read–write lock for in-memory key cache**
+
+```kotlin
+    private val lock = ReentrantReadWriteLock()
+    private var storedKey: ByteArray? = null
+    ...
+    private suspend fun getKey(): EncryptionKey = withContext(appDispatchers.io) {
+        // Try to get it from the stored value
+        val readLock = lock.readLock()
+        readLock.withLock {
+            storedKey?.let { stored ->
+                val deobfuscated = deobfuscateKey(stored)
+                return@withContext EncryptionKey(deobfuscated)
+            }
+        }
+```
+
+at `shared/crypto/.../EncryptionContextProviderImpl.kt`
+
+Why micro-optimization: Multiple readers can proceed concurrently; writers serialize only when the cache is cold or updating—better than a single global synchronized for read-heavy paths.
+
+Purpose: Throughput under concurrent crypto access with correct visibility.
+
+**Native Rust QR path on Dispatchers.Default**
+
+```kotlin
+override suspend fun scan(uri: Uri): String? = withContext(appDispatchers.io) {
+        try {
+            contentResolver.openInputStream(uri)
+                ?.use(InputStream::readBytes)
+                ?.let { imageByteArray -> scan(bytes = imageByteArray) }
+        } catch (error: FileNotFoundException) {
+            ...
+        }
+    }
+    override suspend fun scan(bytes: ByteArray): String? = withContext(appDispatchers.default) {
+        qrCodeScanner.scanQrCode(image = bytes)
+    }
+```
+
+at `shared/common/.../RustQrScanner.kt`
+
+Why micro-optimization: Rust implementation + CPU work on default (not main thread) is a classic “small but real” perf choice; I/O stays on io.
+
+Purpose: Fast decode without blocking UI; clear dispatcher split.
